@@ -3,14 +3,18 @@ using UnityEngine;
 
 public class Dongle : MonoBehaviour
 {
-    public Gamemanager manager;
+    public GameManager manager;
+    public ParticleSystem effect; //동글 빛 효과
     public int level;
     public bool isDrag;//드래그 상태를 체크하는 변수 생성
     public bool isMerge;//합칠 때 다른 동글이 개입하지 않도록 잠금 역할을 해주는 변수
 
-    Rigidbody2D rigid;//물리 효과 컨트롤 변수
+    public Rigidbody2D rigid;//물리 효과 컨트롤 변수
     CircleCollider2D circle;
     Animator anim;
+    SpriteRenderer spriteRenderer;
+
+    float deadTime; //게임 오버 발동 반려 시간
 
     //rigid변수 초기화
     private void Awake()
@@ -18,6 +22,7 @@ public class Dongle : MonoBehaviour
         rigid = GetComponent<Rigidbody2D>();
         circle = GetComponent<CircleCollider2D>();
         anim = GetComponent<Animator>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
     private void OnEnable()
@@ -54,6 +59,8 @@ public class Dongle : MonoBehaviour
             transform.position = Vector3.Lerp(transform.position, mousePos, 0.2f);
         }
 
+
+
     }
 
     public void Drag()
@@ -61,7 +68,7 @@ public class Dongle : MonoBehaviour
         isDrag = true;
     }
 
-    public void Drup()
+    public void Drop()
     {
         isDrag = false;
         rigid.simulated = true;
@@ -82,7 +89,7 @@ public class Dongle : MonoBehaviour
                 float otherY = other.transform.position.y;
                 //1.내가 아래에 있을 때
                 //2.동일한 높이일 때, 내가 오른쪽에 있을 때
-                if (meY < otherX || (meY == otherY && meX > otherX))
+                if (meY < otherY || (meY == otherY && meX > otherX))
                     {
                     //상대방은 숨기기
                     other.Hide(transform.position);
@@ -100,6 +107,11 @@ public class Dongle : MonoBehaviour
         rigid.simulated = false;
         circle.enabled = false;
 
+        if(targetPos == Vector3.up*100)
+        {
+            EffectPlay();
+        }
+
         StartCoroutine(HideRoutine(targetPos));
     }
 
@@ -110,11 +122,21 @@ public class Dongle : MonoBehaviour
         while(frameCount < 20)
         {
             frameCount++;
-            transform.position = Vector3.Lerp(transform.position, targetPos,0.5f);
+            if(targetPos != Vector3.up * 100)
+            {
+                transform.position = Vector3.Lerp(transform.position, targetPos, 0.5f);
+            }
+            else if(targetPos == Vector3.up * 100)
+            {
+                transform.localScale = Vector3.Lerp(transform.localScale, Vector3.zero, 0.2f);
+            }
+                transform.position = Vector3.Lerp(transform.position, targetPos, 0.5f);
 
         yield return null;
         
         }
+
+       manager.score += (int)Mathf.Pow(2, level);
 
         isMerge = false;
         gameObject.SetActive(false);
@@ -135,6 +157,7 @@ public class Dongle : MonoBehaviour
         yield return new WaitForSeconds(0.2f);
 
         anim.SetInteger("Level",level + 1);
+        EffectPlay();
 
         yield return new WaitForSeconds(0.3f);
         level++;
@@ -143,4 +166,46 @@ public class Dongle : MonoBehaviour
 
         isMerge = false;
     }
+
+
+    void OnTriggerStay2D(Collider2D collision)
+    {
+        if(collision.tag == "Finish")
+        {
+            //죽을 시간 초 담음
+            deadTime += Time.deltaTime;
+
+            //동글 2초 넘으면 색깔 변함
+            if (deadTime > 2)
+            {
+                
+                spriteRenderer.color = Color.red;
+
+               
+            }
+            //동글 5초 넘으면 게임오버
+            if(deadTime > 5)
+            {
+                manager.GameOver();
+            }
+        }
+    }
+    void OnTriggerExit2D(Collider2D collision)
+    {
+       //라인에서 벗어났을 경우 원래대로 돌아옴. 색도 죽음까지 타이머도.
+        if(collision.tag == "Finish")
+        {
+            deadTime = 0;
+        }
+    }
+
+
+    void EffectPlay()
+    {
+        effect.transform. position =transform.position;
+        effect.transform.localScale = transform.localScale;
+        effect.Play();
+    }
+
+    
 }
